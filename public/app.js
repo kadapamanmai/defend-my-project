@@ -15,6 +15,8 @@ const els = {
   submitBtn: document.getElementById("submitBtn"),
   sampleBtn: document.getElementById("sampleBtn"),
   resultsSection: document.getElementById("resultsSection"),
+  summaryCard: document.getElementById("summaryCard"),
+  summaryTitle: document.getElementById("summaryTitle"),
   roundLabel: document.getElementById("roundLabel"),
   resetBtn: document.getElementById("resetBtn"),
   singleScoreView: document.getElementById("singleScoreView"),
@@ -23,9 +25,16 @@ const els = {
   beforeScoreValue: document.getElementById("beforeScoreValue"),
   afterScoreValue: document.getElementById("afterScoreValue"),
   deltaBadge: document.getElementById("deltaBadge"),
+  claimsDefendedCount: document.getElementById("claimsDefendedCount"),
+  defenceClaimsMini: document.getElementById("defenceClaimsMini"),
+  nextPracticeBox: document.getElementById("nextPracticeBox"),
+  nextPracticeText: document.getElementById("nextPracticeText"),
   verdictText: document.getElementById("verdictText"),
   improvementSummaryText: document.getElementById("improvementSummaryText"),
+  caughtYouQuoteBox: document.getElementById("caughtYouQuoteBox"),
   followUpText: document.getElementById("followUpText"),
+  claimCheckSection: document.getElementById("claimCheckSection"),
+  claimCheckList: document.getElementById("claimCheckList"),
   gapMapList: document.getElementById("gapMapList"),
   retryForm: document.getElementById("retryForm"),
   retryExplanation: document.getElementById("retryExplanation"),
@@ -73,16 +82,63 @@ async function evaluate({ projectDescription, explanation, previousRound }) {
   return payload;
 }
 
-function renderScore(result) {
-  els.roundLabel.textContent = `Round ${state.round}`;
+function createStatusCard({ title, status, previousStatus, improved, bodyText, extraLines = [] }) {
+  const card = document.createElement("article");
+  card.className = "point-card";
 
-  if (result.previousScore === null || result.previousScore === undefined) {
-    els.singleScoreView.classList.remove("hidden");
-    els.compareScoreView.classList.add("hidden");
+  const top = document.createElement("div");
+  top.className = "point-top";
+
+  const heading = document.createElement("h3");
+  heading.className = "point-title";
+  heading.textContent = title;
+
+  const badges = document.createElement("div");
+  badges.className = "point-badges";
+
+  if (improved && previousStatus) {
+    const improvedPill = document.createElement("span");
+    improvedPill.className = "improved-pill";
+    improvedPill.textContent = `${previousStatus} → ${status}`;
+    badges.appendChild(improvedPill);
+  }
+
+  const statusPill = document.createElement("span");
+  statusPill.className = `status-pill status-${status}`;
+  statusPill.textContent = status;
+  badges.appendChild(statusPill);
+
+  top.append(heading, badges);
+  card.appendChild(top);
+
+  const body = document.createElement("p");
+  body.className = "point-feedback";
+  body.textContent = bodyText;
+  card.appendChild(body);
+
+  for (const { className, text } of extraLines) {
+    if (!text) continue;
+    const line = document.createElement("p");
+    line.className = className;
+    line.textContent = text;
+    card.appendChild(line);
+  }
+
+  return card;
+}
+
+function renderSummaryAndDefenceCard(result) {
+  els.roundLabel.textContent = `Round ${state.round}`;
+  const isRetry = result.previousScore !== null && result.previousScore !== undefined;
+
+  els.summaryCard.classList.toggle("is-defence-card", isRetry);
+  els.summaryTitle.classList.toggle("hidden", !isRetry);
+  els.singleScoreView.classList.toggle("hidden", isRetry);
+  els.compareScoreView.classList.toggle("hidden", !isRetry);
+
+  if (!isRetry) {
     els.singleScoreValue.textContent = String(result.score);
   } else {
-    els.singleScoreView.classList.add("hidden");
-    els.compareScoreView.classList.remove("hidden");
     els.beforeScoreValue.textContent = String(result.previousScore);
     els.afterScoreValue.textContent = String(result.score);
 
@@ -92,6 +148,27 @@ function renderScore(result) {
     els.deltaBadge.className = `delta-pill ${
       delta > 0 ? "delta-up" : delta < 0 ? "delta-down" : "delta-flat"
     }`;
+
+    const claims = Array.isArray(result.claims) ? result.claims : [];
+    const defendedCount = claims.filter((c) => c.status === "defended").length;
+    els.claimsDefendedCount.textContent =
+      claims.length > 0 ? `${defendedCount} / ${claims.length} defended` : "0 claims";
+
+    els.defenceClaimsMini.replaceChildren();
+    for (const cl of claims) {
+      const chip = document.createElement("span");
+      chip.className = `mini-claim-chip status-${cl.status}`;
+      chip.textContent = `${cl.status}: ${cl.claim}`;
+      els.defenceClaimsMini.appendChild(chip);
+    }
+
+    if (result.nextPractice) {
+      els.nextPracticeText.textContent = result.nextPractice;
+      els.nextPracticeBox.classList.remove("hidden");
+    } else {
+      els.nextPracticeText.textContent = "";
+      els.nextPracticeBox.classList.add("hidden");
+    }
   }
 
   els.verdictText.textContent = result.verdict;
@@ -105,64 +182,65 @@ function renderScore(result) {
   }
 }
 
+function renderCaughtYou(result) {
+  if (result.caughtYouQuote) {
+    els.caughtYouQuoteBox.textContent = `“${result.caughtYouQuote}”`;
+    els.caughtYouQuoteBox.classList.remove("hidden");
+  } else {
+    els.caughtYouQuoteBox.textContent = "";
+    els.caughtYouQuoteBox.classList.add("hidden");
+  }
+  els.followUpText.textContent = result.followUpQuestion;
+}
+
+function renderClaimCheck(claims) {
+  els.claimCheckList.replaceChildren();
+  const list = Array.isArray(claims) ? claims : [];
+  els.claimCheckSection.classList.toggle("hidden", list.length === 0);
+
+  for (const cl of list) {
+    els.claimCheckList.appendChild(
+      createStatusCard({
+        title: cl.claim,
+        status: cl.status,
+        previousStatus: cl.previousStatus,
+        improved: cl.improved,
+        bodyText: cl.reason,
+      })
+    );
+  }
+}
+
 function renderGapMap(points) {
   els.gapMapList.replaceChildren();
 
   for (const pt of points) {
-    const card = document.createElement("article");
-    card.className = "point-card";
-
-    const top = document.createElement("div");
-    top.className = "point-top";
-
-    const title = document.createElement("h3");
-    title.className = "point-title";
-    title.textContent = pt.label;
-
-    const badges = document.createElement("div");
-    badges.className = "point-badges";
-
-    if (pt.improved && pt.previousStatus) {
-      const improvedPill = document.createElement("span");
-      improvedPill.className = "improved-pill";
-      improvedPill.textContent = `${pt.previousStatus} → ${pt.status}`;
-      badges.appendChild(improvedPill);
-    }
-
-    const statusPill = document.createElement("span");
-    statusPill.className = `status-pill status-${pt.status}`;
-    statusPill.textContent = pt.status;
-    badges.appendChild(statusPill);
-
-    top.append(title, badges);
-    card.appendChild(top);
-
-    const feedback = document.createElement("p");
-    feedback.className = "point-feedback";
-    feedback.textContent = pt.feedback;
-    card.appendChild(feedback);
-
-    if (pt.improvement) {
-      const progress = document.createElement("p");
-      progress.className = "point-progress";
-      progress.textContent = `Progress: ${pt.improvement}`;
-      card.appendChild(progress);
-    }
-
-    if (pt.hint) {
-      const hint = document.createElement("p");
-      hint.className = "point-hint";
-      hint.textContent = `Hint: ${pt.hint}`;
-      card.appendChild(hint);
-    }
-
-    els.gapMapList.appendChild(card);
+    els.gapMapList.appendChild(
+      createStatusCard({
+        title: pt.label,
+        status: pt.status,
+        previousStatus: pt.previousStatus,
+        improved: pt.improved,
+        bodyText: pt.feedback,
+        extraLines: [
+          {
+            className: "point-progress",
+            text: pt.improvement ? `Progress: ${pt.improvement}` : "",
+          },
+          {
+            className: "point-hint",
+            text: pt.hint ? `Hint: ${pt.hint}` : "",
+          },
+        ],
+      })
+    );
   }
 }
 
 function renderResults(result) {
-  renderScore(result);
-  els.followUpText.textContent = result.followUpQuestion;
+  renderSummaryAndDefenceCard(result);
+  renderCaughtYou(result);
+  renderClaimCheck(result.claims);
   renderGapMap(result.points);
 
   els.setupCard.classList.add("hidden");
@@ -173,9 +251,9 @@ function renderResults(result) {
 
 els.sampleBtn.addEventListener("click", () => {
   els.projectDescription.value =
-    "QueueCut: a campus dining pre-order web app using React, Node.js, and Postgres that lets students pick 10-minute pickup slots to skip lunch lines.";
+    "QueueCut: a campus dining pre-order web app using React, Node.js, and Postgres that lets students pick 10-minute pickup slots to skip lunch lines and prevents kitchen overload.";
   els.explanation.value =
-    "Students open the app, pick food from a cafeteria menu, and select a time slot so the kitchen cooks it before they arrive. It saves people from waiting 20 minutes in line.";
+    "Students open the app, pick food from a cafeteria menu, and select a time slot so the kitchen cooks it before they arrive. It saves people from waiting 20 minutes in line and keeps everything fast.";
   clearError();
 });
 
@@ -227,6 +305,12 @@ els.retryForm.addEventListener("submit", async (event) => {
         label: pt.label,
         status: pt.status,
         feedback: pt.feedback,
+      })),
+      claims: (state.lastResult.claims || []).map((cl) => ({
+        id: cl.id,
+        claim: cl.claim,
+        status: cl.status,
+        reason: cl.reason,
       })),
     };
 

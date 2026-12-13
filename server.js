@@ -123,6 +123,14 @@ function validateEvaluateInput(body) {
         status: String(pt?.status || "vague"),
         feedback: String(pt?.feedback || ""),
       })),
+      claims: Array.isArray(prev.claims)
+        ? prev.claims.slice(0, 6).map((cl, idx) => ({
+            id: String(cl?.id || `c${idx + 1}`),
+            claim: String(cl?.claim || ""),
+            status: String(cl?.status || "unproven"),
+            reason: String(cl?.reason || ""),
+          }))
+        : [],
     };
   }
 

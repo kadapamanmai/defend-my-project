@@ -58,9 +58,12 @@
       <div id="errorBanner" class="banner banner-error hidden" role="alert" aria-live="polite"></div>
 
       <section id="resultsSection" class="stack hidden" aria-live="polite">
-        <article class="card score-card">
+        <article id="summaryCard" class="card score-card">
           <div class="score-header">
-            <span id="roundLabel" class="round-pill">Round 1</span>
+            <div class="score-title-group">
+              <span id="roundLabel" class="round-pill">Round 1</span>
+              <h2 id="summaryTitle" class="summary-title hidden">Defence Card</h2>
+            </div>
             <button type="button" id="resetBtn" class="ghost-btn">New project</button>
           </div>
 
@@ -69,17 +72,32 @@
             <p class="score-caption">Initial Defense Score</p>
           </div>
 
-          <div id="compareScoreView" class="score-compare hidden">
-            <div class="score-box">
-              <span class="score-caption">Before</span>
-              <div class="score-number muted"><span id="beforeScoreValue">0</span><span class="score-max">/100</span></div>
+          <div id="compareScoreView" class="defence-grid hidden">
+            <div class="score-compare">
+              <div class="score-box">
+                <span class="score-caption">Before</span>
+                <div class="score-number muted"><span id="beforeScoreValue">0</span><span class="score-max">/100</span></div>
+              </div>
+              <div class="score-arrow" aria-hidden="true">→</div>
+              <div class="score-box">
+                <span class="score-caption">After</span>
+                <div class="score-number"><span id="afterScoreValue">0</span><span class="score-max">/100</span></div>
+              </div>
+              <span id="deltaBadge" class="delta-pill">+0</span>
             </div>
-            <div class="score-arrow" aria-hidden="true">→</div>
-            <div class="score-box">
-              <span class="score-caption">After</span>
-              <div class="score-number"><span id="afterScoreValue">0</span><span class="score-max">/100</span></div>
+
+            <div class="defence-stats">
+              <div class="defence-stat">
+                <span class="score-caption">Claims Defended</span>
+                <p id="claimsDefendedCount" class="defence-stat-value">0 / 0</p>
+              </div>
+              <div id="defenceClaimsMini" class="mini-claims"></div>
             </div>
-            <span id="deltaBadge" class="delta-pill">+0</span>
+
+            <div id="nextPracticeBox" class="practice-box hidden">
+              <span class="practice-label">One Thing to Practise Next</span>
+              <p id="nextPracticeText" class="practice-text"></p>
+            </div>
           </div>
 
           <p id="verdictText" class="verdict"></p>
@@ -87,9 +105,18 @@
         </article>
 
         <article class="card followup-card">
-          <span class="followup-label">Hard Follow-Up Question</span>
+          <span class="followup-label">Caught You — Hard Follow-Up</span>
+          <blockquote id="caughtYouQuoteBox" class="caught-quote hidden"></blockquote>
           <p id="followUpText" class="followup-question"></p>
         </article>
+
+        <section id="claimCheckSection" class="stack hidden">
+          <div class="section-head">
+            <h2>Claim Check</h2>
+            <span class="section-note">Pulled from your project description</span>
+          </div>
+          <div id="claimCheckList" class="stack"></div>
+        </section>
 
         <section class="stack">
           <div class="section-head">
@@ -110,7 +137,7 @@
               name="retryExplanation"
               rows="5"
               maxlength="8000"
-              placeholder="Answer the follow-up question and tighten any vague or missed points..."
+              placeholder="Answer the follow-up question directly and tighten any shaky, unproven, or missed points..."
               required
             ></textarea>
             <button type="submit" id="retryBtn" class="primary-btn">

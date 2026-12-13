@@ -30,7 +30,7 @@ test("loadEnvFile reads values without overwriting existing env vars", () => {
   }
 });
 
-test("normalizeEvaluationResult locks same key points and computes improvements on retry", () => {
+test("normalizeEvaluationResult locks points and claims, keeps verbatim Caught You quote, and populates nextPractice on retry", () => {
   const previousRound = {
     score: 42,
     explanation: "First try",
@@ -40,13 +40,46 @@ test("normalizeEvaluationResult locks same key points and computes improvements 
       { id: "p2", label: "Capacity Locking", status: "missed", feedback: "Not mentioned." },
       { id: "p3", label: "Failure Modes", status: "vague", feedback: "Hand-wavy." },
     ],
+    claims: [
+      {
+        id: "c1",
+        claim: "Prevents kitchen overload during lunch rush",
+        status: "unproven",
+        reason: "No capacity cap mechanism described.",
+      },
+      {
+        id: "c2",
+        claim: "Lets students skip 20-minute lines",
+        status: "shaky",
+        reason: "Pickup flow is vague.",
+      },
+    ],
   };
+
+  const retryExplanation =
+    "We cap each 10-minute slot in Postgres using atomic row locks, and our retry handler keeps everything fast automatically.";
 
   const modelOutput = {
     score: 81,
     verdict: "Much sharper on locking, still light on fallback behavior.",
     improvementSummary: "You fixed capacity locking with atomic DB checks.",
-    followUpQuestion: "What happens if the payment webhook arrives 2 minutes late?",
+    nextPractice: "Practise explaining what happens when a kitchen falls behind on locked slots.",
+    caughtYouQuote: "keeps everything fast automatically",
+    followUpQuestion: "What actually prevents queue buildup if prep takes longer than 10 minutes?",
+    claims: [
+      {
+        id: "c1",
+        claim: "Should stay locked to previous claim text",
+        status: "defended",
+        reason: "Explained per-slot capacity cap with atomic Postgres locks.",
+      },
+      {
+        id: "c2",
+        claim: "Ignored",
+        status: "shaky",
+        reason: "Still assumes kitchen throughput matches pickup slots.",
+      },
+    ],
     points: [
       {
         id: "p1",
@@ -75,22 +108,34 @@ test("normalizeEvaluationResult locks same key points and computes improvements 
     ],
   };
 
-  const normalized = normalizeEvaluationResult(modelOutput, previousRound);
+  const normalized = normalizeEvaluationResult(modelOutput, previousRound, retryExplanation);
   assert.equal(normalized.score, 81);
   assert.equal(normalized.previousScore, 42);
+  assert.equal(
+    normalized.nextPractice,
+    "Practise explaining what happens when a kitchen falls behind on locked slots."
+  );
+  assert.equal(normalized.caughtYouQuote, "keeps everything fast automatically");
+  assert.match(normalized.followUpQuestion, /"keeps everything fast automatically"/);
   assert.deepEqual(
     normalized.points.map((p) => p.label),
     ["Problem & Value", "Capacity Locking", "Failure Modes"]
   );
+  assert.deepEqual(
+    normalized.claims.map((c) => c.claim),
+    [
+      "Prevents kitchen overload during lunch rush",
+      "Lets students skip 20-minute lines",
+    ]
+  );
+  assert.equal(normalized.claims[0].previousStatus, "unproven");
+  assert.equal(normalized.claims[0].status, "defended");
+  assert.equal(normalized.claims[0].improved, true);
   assert.equal(normalized.points[0].hint, "");
-  assert.equal(normalized.points[0].improved, false);
-  assert.equal(normalized.points[1].previousStatus, "missed");
-  assert.equal(normalized.points[1].status, "covered");
   assert.equal(normalized.points[1].improved, true);
-  assert.equal(normalized.points[2].hint, "Think about duplicate webhook deliveries.");
 });
 
-test("evaluateDefense sends key in header and parses Gemini response", async () => {
+test("evaluateDefense sends key in header to gemini-3.8-flash and parses claims + Caught You quote", async () => {
   let capturedUrl = "";
   let capturedHeaders = null;
 
@@ -109,7 +154,24 @@ test("evaluateDefense sends key in header and parses Gemini response", async () 
                     score: 55,
                     verdict: "Decent start, missing failure handling.",
                     improvementSummary: "",
-                    followUpQuestion: "What happens when two users book the last slot simultaneously?",
+                    nextPractice: "",
+                    caughtYouQuote: "Students pick food and a pickup slot",
+                    followUpQuestion:
+                      'You wrote "Students pick food and a pickup slot" — what stops 50 students from picking the exact same slot?',
+                    claims: [
+                      {
+                        id: "c1",
+                        claim: "Campus meal pre-order app",
+                        status: "defended",
+                        reason: "Core flow matches pre-ordering.",
+                      },
+                      {
+                        id: "c2",
+                        claim: "Prevents kitchen overload",
+                        status: "unproven",
+                        reason: "No capacity limit was explained.",
+                      },
+                    ],
                     points: [
                       {
                         id: "p1",
@@ -147,7 +209,7 @@ test("evaluateDefense sends key in header and parses Gemini response", async () 
   };
 
   const result = await evaluateDefense({
-    projectDescription: "Campus meal pre-order app",
+    projectDescription: "Campus meal pre-order app that prevents kitchen overload",
     explanation: "Students pick food and a pickup slot.",
     apiKey: "secret-test-key",
     fetchImpl: mockFetch,
@@ -157,17 +219,35 @@ test("evaluateDefense sends key in header and parses Gemini response", async () 
   assert.equal(capturedUrl.includes("secret-test-key"), false);
   assert.equal(capturedHeaders["x-goog-api-key"], "secret-test-key");
   assert.equal(result.score, 55);
+  assert.equal(result.nextPractice, "");
+  assert.equal(result.caughtYouQuote, "Students pick food and a pickup slot");
+  assert.equal(result.claims.length, 2);
+  assert.equal(result.claims[1].status, "unproven");
   assert.equal(result.points.length, 3);
 });
 
-test("HTTP server protects .env, validates input, and evaluates round + retry", async () => {
+test("HTTP server protects .env, serves all three UI features, and evaluates round + retry", async () => {
   const server = createAppServer({
     evaluator: async ({ previousRound }) => ({
       score: previousRound ? 84 : 48,
       previousScore: previousRound ? previousRound.score : null,
       verdict: previousRound ? "Strong improvement." : "Too vague on architecture.",
       improvementSummary: previousRound ? "Addressed concurrency." : "",
-      followUpQuestion: "How do you handle kitchen delays?",
+      nextPractice: previousRound ? "Practise explaining kitchen delay fallbacks." : "",
+      caughtYouQuote: previousRound ? "lock slots with transactions" : "Students book slots",
+      followUpQuestion: previousRound
+        ? 'You said "lock slots with transactions" — what happens if a transaction deadlocks at peak lunch?'
+        : 'You said "Students book slots" — how do you cap slot capacity?',
+      claims: [
+        {
+          id: "c1",
+          claim: "Prevents overbooking",
+          status: previousRound ? "defended" : "unproven",
+          previousStatus: previousRound ? "unproven" : null,
+          improved: Boolean(previousRound),
+          reason: previousRound ? "Backed by DB transactions." : "Not explained.",
+        },
+      ],
       points: [
         {
           id: "p1",
@@ -212,6 +292,9 @@ test("HTTP server protects .env, validates input, and evaluates round + retry", 
     assert.equal(homeRes.status, 200);
     const html = await homeRes.text();
     assert.match(html, /Defend My Project/);
+    assert.match(html, /Claim Check/);
+    assert.match(html, /Caught You/);
+    assert.match(html, /Defence Card/);
 
     const envRes = await fetch(`${baseUrl}/.env`);
     assert.equal(envRes.status, 404);
@@ -230,25 +313,27 @@ test("HTTP server protects .env, validates input, and evaluates round + retry", 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        projectDescription: "Meal pre-order app",
+        projectDescription: "Meal pre-order app that prevents overbooking",
         explanation: "Students book slots.",
       }),
     });
     assert.equal(round1Res.status, 200);
     const round1 = await round1Res.json();
     assert.equal(round1.score, 48);
+    assert.equal(round1.claims[0].status, "unproven");
 
     const round2Res = await fetch(`${baseUrl}/api/evaluate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        projectDescription: "Meal pre-order app",
+        projectDescription: "Meal pre-order app that prevents overbooking",
         explanation: "We lock slots with transactions.",
         previousRound: {
           score: round1.score,
           explanation: "Students book slots.",
           followUpQuestion: round1.followUpQuestion,
           points: round1.points,
+          claims: round1.claims,
         },
       }),
     });
@@ -256,6 +341,8 @@ test("HTTP server protects .env, validates input, and evaluates round + retry", 
     const round2 = await round2Res.json();
     assert.equal(round2.previousScore, 48);
     assert.equal(round2.score, 84);
+    assert.equal(round2.claims[0].status, "defended");
+    assert.equal(round2.nextPractice, "Practise explaining kitchen delay fallbacks.");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

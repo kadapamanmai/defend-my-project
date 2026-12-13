@@ -189,6 +189,18 @@ textarea:focus {
   gap: 10px;
 }
 
+.score-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.summary-title {
+  font-size: 1rem;
+  color: var(--text);
+}
+
 .section-note {
   font-size: 0.82rem;
   color: var(--text-muted);
@@ -210,8 +222,19 @@ textarea:focus {
   margin-top: 10px;
 }
 
-.score-compare {
+.defence-grid {
   margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.score-card.is-defence-card {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: linear-gradient(155deg, rgba(52, 211, 153, 0.08), var(--surface) 55%);
+}
+
+.score-compare {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -274,6 +297,68 @@ textarea:focus {
   color: var(--red);
 }
 
+.defence-stats {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.defence-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.defence-stat-value {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mini-claims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mini-claim-chip {
+  font-size: 0.78rem;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.practice-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.09);
+  border-left: 3px solid var(--accent);
+}
+
+.practice-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.practice-text {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
 .verdict {
   margin: 12px 0 0;
   font-size: 0.96rem;
@@ -300,7 +385,18 @@ textarea:focus {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.caught-quote {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--red);
+  background: var(--red-bg);
+  border-radius: 0 8px 8px 0;
+  color: #fecdd3;
+  font-size: 0.92rem;
+  font-style: italic;
 }
 
 .followup-question {
@@ -348,17 +444,20 @@ textarea:focus {
   text-transform: capitalize;
 }
 
-.status-covered {
+.status-covered,
+.status-defended {
   background: var(--green-bg);
   color: var(--green);
 }
 
-.status-vague {
+.status-vague,
+.status-shaky {
   background: var(--amber-bg);
   color: var(--amber);
 }
 
-.status-missed {
+.status-missed,
+.status-unproven {
   background: var(--red-bg);
   color: var(--red);
 }
