@@ -153,6 +153,7 @@ test("evaluateDefense sends key in header and parses Gemini response", async () 
     fetchImpl: mockFetch,
   });
 
+  assert.equal(capturedUrl.includes("models/gemini-3.8-flash:generateContent"), true);
   assert.equal(capturedUrl.includes("secret-test-key"), false);
   assert.equal(capturedHeaders["x-goog-api-key"], "secret-test-key");
   assert.equal(result.score, 55);
