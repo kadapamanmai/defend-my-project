@@ -1,0 +1,14 @@
+{
+  "name": "defend-my-project",
+  "version": "1.0.0",
+  "description": "Mobile-friendly one-page web app to practice defending your project against a tough AI interviewer.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

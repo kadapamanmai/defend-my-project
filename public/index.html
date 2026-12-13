@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Defend My Project</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <div class="hero-top">
+          <span class="eyebrow">AI Interview Drill</span>
+          <button type="button" id="sampleBtn" class="ghost-btn">Fill sample</button>
+        </div>
+        <h1>Defend My Project</h1>
+        <p class="subtitle">
+          Paste your project, explain it in your own words, and survive one tough follow-up.
+        </p>
+      </header>
+
+      <div id="configBanner" class="banner banner-warn hidden" role="status">
+        <strong>API key missing:</strong> Paste your Gemini API key into <code>.env</code> and restart the server.
+      </div>
+
+      <section id="setupCard" class="card">
+        <form id="initialForm" class="stack">
+          <div class="field">
+            <label for="projectDescription">1. Short project description</label>
+            <textarea
+              id="projectDescription"
+              name="projectDescription"
+              rows="3"
+              maxlength="8000"
+              placeholder="e.g. A local-first expense splitter built with React and IndexedDB that syncs via QR codes..."
+              required
+            ></textarea>
+          </div>
+
+          <div class="field">
+            <label for="explanation">2. Explain your project</label>
+            <textarea
+              id="explanation"
+              name="explanation"
+              rows="5"
+              maxlength="8000"
+              placeholder="Pitch how it works, who it helps, why you chose this approach, and what breaks at scale..."
+              required
+            ></textarea>
+          </div>
+
+          <button type="submit" id="submitBtn" class="primary-btn">
+            Defend My Project
+          </button>
+        </form>
+      </section>
+
+      <div id="errorBanner" class="banner banner-error hidden" role="alert" aria-live="polite"></div>
+
+      <section id="resultsSection" class="stack hidden" aria-live="polite">
+        <article class="card score-card">
+          <div class="score-header">
+            <span id="roundLabel" class="round-pill">Round 1</span>
+            <button type="button" id="resetBtn" class="ghost-btn">New project</button>
+          </div>
+
+          <div id="singleScoreView" class="score-single">
+            <div class="score-number"><span id="singleScoreValue">0</span><span class="score-max">/100</span></div>
+            <p class="score-caption">Initial Defense Score</p>
+          </div>
+
+          <div id="compareScoreView" class="score-compare hidden">
+            <div class="score-box">
+              <span class="score-caption">Before</span>
+              <div class="score-number muted"><span id="beforeScoreValue">0</span><span class="score-max">/100</span></div>
+            </div>
+            <div class="score-arrow" aria-hidden="true">→</div>
+            <div class="score-box">
+              <span class="score-caption">After</span>
+              <div class="score-number"><span id="afterScoreValue">0</span><span class="score-max">/100</span></div>
+            </div>
+            <span id="deltaBadge" class="delta-pill">+0</span>
+          </div>
+
+          <p id="verdictText" class="verdict"></p>
+          <p id="improvementSummaryText" class="improvement-summary hidden"></p>
+        </article>
+
+        <article class="card followup-card">
+          <span class="followup-label">Hard Follow-Up Question</span>
+          <p id="followUpText" class="followup-question"></p>
+        </article>
+
+        <section class="stack">
+          <div class="section-head">
+            <h2>Gap Map</h2>
+            <span class="section-note">Hints only — no model answers</span>
+          </div>
+          <div id="gapMapList" class="stack"></div>
+        </section>
+
+        <article class="card retry-card">
+          <form id="retryForm" class="stack">
+            <div class="section-head">
+              <label for="retryExplanation" class="retry-title">Retry &amp; Answer Follow-Up</label>
+              <button type="button" id="copyPrevBtn" class="ghost-btn">Load previous text</button>
+            </div>
+            <textarea
+              id="retryExplanation"
+              name="retryExplanation"
+              rows="5"
+              maxlength="8000"
+              placeholder="Answer the follow-up question and tighten any vague or missed points..."
+              required
+            ></textarea>
+            <button type="submit" id="retryBtn" class="primary-btn">
+              Submit Retry
+            </button>
+          </form>
+        </article>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
