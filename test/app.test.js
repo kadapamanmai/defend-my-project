@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { loadEnvFile } from "../lib/env.js";
 import { evaluateDefense, normalizeEvaluationResult } from "../lib/evaluator.js";
-import { createAppServer } from "../server.js";
+import { createAppServer, handleEvaluate, readJsonBody } from "../server.js";
+import healthHandler from "../api/health.js";
+import evaluateHandler from "../api/evaluate.js";
 
 test("loadEnvFile reads values without overwriting existing env vars", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "defend-env-"));
@@ -346,4 +348,71 @@ test("HTTP server protects .env, serves all three UI features, and evaluates rou
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: "",
+    writeHead(code, headers = {}) {
+      this.statusCode = code;
+      this.headers = headers;
+    },
+    end(chunk = "") {
+      this.body += String(chunk);
+    },
+  };
+}
+
+test("Vercel api/health and api/evaluate handlers support pre-parsed req.body and method guards", async () => {
+  const healthGetRes = createMockRes();
+  healthHandler({ method: "GET" }, healthGetRes);
+  assert.equal(healthGetRes.statusCode, 200);
+  const healthPayload = JSON.parse(healthGetRes.body);
+  assert.equal(healthPayload.ok, true);
+  assert.equal(typeof healthPayload.configured, "boolean");
+
+  const healthPostRes = createMockRes();
+  healthHandler({ method: "POST" }, healthPostRes);
+  assert.equal(healthPostRes.statusCode, 405);
+
+  const evalGetRes = createMockRes();
+  await evaluateHandler({ method: "GET" }, evalGetRes);
+  assert.equal(evalGetRes.statusCode, 405);
+
+  const evalBadRes = createMockRes();
+  await evaluateHandler(
+    { method: "POST", body: { projectDescription: "", explanation: "" } },
+    evalBadRes
+  );
+  assert.equal(evalBadRes.statusCode, 400);
+
+  const parsedObj = await readJsonBody({ body: { hello: "world" } });
+  assert.deepEqual(parsedObj, { hello: "world" });
+
+  const parsedStr = await readJsonBody({ body: '{"hello":"str"}' });
+  assert.deepEqual(parsedStr, { hello: "str" });
+
+  const parsedBuf = await readJsonBody({ body: Buffer.from('{"hello":"buf"}') });
+  assert.deepEqual(parsedBuf, { hello: "buf" });
+
+  await assert.rejects(() => readJsonBody({ body: "{bad-json" }), {
+    statusCode: 400,
+  });
+
+  const evalOkRes = createMockRes();
+  await handleEvaluate(
+    {
+      method: "POST",
+      body: {
+        projectDescription: "Short project description",
+        explanation: "Concrete explanation",
+      },
+    },
+    evalOkRes,
+    async () => ({ score: 77, verdict: "Solid.", points: [], claims: [] })
+  );
+  assert.equal(evalOkRes.statusCode, 200);
+  assert.equal(JSON.parse(evalOkRes.body).score, 77);
 });

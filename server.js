@@ -23,7 +23,7 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
 };
 
-function sendJson(res, statusCode, payload) {
+export function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
@@ -33,7 +33,27 @@ function sendJson(res, statusCode, payload) {
   res.end(body);
 }
 
-function readJsonBody(req) {
+function parseJsonText(raw) {
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    const err = new Error("Invalid JSON body.");
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
+export function readJsonBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === "string") {
+      return Promise.resolve().then(() => parseJsonText(req.body));
+    }
+    if (Buffer.isBuffer(req.body)) {
+      return Promise.resolve().then(() => parseJsonText(req.body.toString("utf8")));
+    }
+    return Promise.resolve(req.body && typeof req.body === "object" ? req.body : {});
+  }
+
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -52,11 +72,8 @@ function readJsonBody(req) {
 
     req.on("end", () => {
       try {
-        const raw = Buffer.concat(chunks).toString("utf8");
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch {
-        const err = new Error("Invalid JSON body.");
-        err.statusCode = 400;
+        resolve(parseJsonText(Buffer.concat(chunks).toString("utf8")));
+      } catch (err) {
         reject(err);
       }
     });
@@ -93,7 +110,7 @@ function serveStaticFile(reqPath, res) {
   });
 }
 
-function validateEvaluateInput(body) {
+export function validateEvaluateInput(body) {
   const projectDescription = String(body?.projectDescription || "").trim();
   const explanation = String(body?.explanation || "").trim();
 
@@ -138,6 +155,49 @@ function validateEvaluateInput(body) {
 }
 
 /**
+ * Handles GET /api/health for both local HTTP server and Vercel serverless.
+ */
+export function handleHealth(req, res) {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Method Not Allowed");
+    return;
+  }
+
+  sendJson(res, 200, {
+    ok: true,
+    configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
+  });
+}
+
+/**
+ * Handles POST /api/evaluate for both local HTTP server and Vercel serverless.
+ */
+export async function handleEvaluate(req, res, evaluator = evaluateDefense) {
+  if (req.method !== "POST") {
+    res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Method Not Allowed");
+    return;
+  }
+
+  try {
+    const body = await readJsonBody(req);
+    const validated = validateEvaluateInput(body);
+    if (validated.error) {
+      sendJson(res, 400, { error: validated.error });
+      return;
+    }
+
+    const result = await evaluator(validated);
+    sendJson(res, 200, result);
+  } catch (err) {
+    const statusCode = err?.statusCode || 500;
+    const message = err?.message || "Evaluation failed.";
+    sendJson(res, statusCode, { error: message });
+  }
+}
+
+/**
  * Creates the HTTP server for Defend My Project.
  */
 export function createAppServer({ evaluator = evaluateDefense } = {}) {
@@ -145,29 +205,12 @@ export function createAppServer({ evaluator = evaluateDefense } = {}) {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
     if (req.method === "GET" && url.pathname === "/api/health") {
-      sendJson(res, 200, {
-        ok: true,
-        configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
-      });
+      handleHealth(req, res);
       return;
     }
 
     if (req.method === "POST" && url.pathname === "/api/evaluate") {
-      try {
-        const body = await readJsonBody(req);
-        const validated = validateEvaluateInput(body);
-        if (validated.error) {
-          sendJson(res, 400, { error: validated.error });
-          return;
-        }
-
-        const result = await evaluator(validated);
-        sendJson(res, 200, result);
-      } catch (err) {
-        const statusCode = err?.statusCode || 500;
-        const message = err?.message || "Evaluation failed.";
-        sendJson(res, statusCode, { error: message });
-      }
+      await handleEvaluate(req, res, evaluator);
       return;
     }
 
@@ -193,3 +236,5 @@ if (isMain) {
     }
   });
 }
+
+export default createAppServer();
